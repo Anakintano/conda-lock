@@ -16,6 +16,8 @@ logger = logging.getLogger(__name__)
 def aggregate_lock_specs(
     lock_specs: list[LockSpecification],
     platforms: list[str],
+    *,
+    channel_overrides: list[Channel] | None = None,
 ) -> LockSpecification:
     for lock_spec in lock_specs:
         if set(lock_spec.platforms) != set(platforms):
@@ -38,12 +40,15 @@ def aggregate_lock_specs(
 
         dependencies[platform] = list(unique_deps.values())
 
-    try:
-        channels = unify_package_sources(
-            [lock_spec.channels for lock_spec in lock_specs]
-        )
-    except ValueError as e:
-        raise ChannelAggregationError(*e.args)
+    if channel_overrides is not None:
+        channels = channel_overrides
+    else:
+        try:
+            channels = unify_package_sources(
+                [lock_spec.channels for lock_spec in lock_specs]
+            )
+        except ValueError as e:
+            raise ChannelAggregationError(*e.args)
 
     try:
         # For discussion see

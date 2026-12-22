@@ -2028,6 +2028,26 @@ def test_aggregate_lock_specs_invalid_channels():
         )
 
 
+def test_channel_overrides_replace_incompatible_source_channels(tmp_path: Path):
+    first = tmp_path / "first.yml"
+    first.write_text("channels: [defaults]\ndependencies: [python]\n")
+    second = tmp_path / "second.yml"
+    second.write_text("channels: [conda-forge]\ndependencies: [numpy]\n")
+
+    with pytest.raises(ChannelAggregationError):
+        make_lock_spec(src_files=[first, second], mapping_url=DEFAULT_MAPPING_URL)
+
+    spec = make_lock_spec(
+        src_files=[first, second],
+        channel_overrides=["internal", "conda-forge"],
+        mapping_url=DEFAULT_MAPPING_URL,
+    )
+    assert spec.channels == [
+        Channel.from_string(c) for c in ["internal", "conda-forge"]
+    ]
+    assert {dep.name for dep in spec.dependencies["linux-64"]} == {"python", "numpy"}
+
+
 def test_aggregate_lock_specs_invalid_pip_repos():
     """Ensure that aggregating specs from mismatched pip repo orderings raises an error."""
     repo_a = PipRepository.from_string("http://private-pypi-a.org/api/pypi/simple")
